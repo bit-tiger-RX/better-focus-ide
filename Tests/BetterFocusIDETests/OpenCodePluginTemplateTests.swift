@@ -85,6 +85,10 @@ final class OpenCodePluginTemplateTests: XCTestCase {
     func testStatusAndIdleEventCompatibility() {
         XCTAssertTrue(body.contains("'session.status'"), "2.x 用 session.status 报告轮次状态")
         XCTAssertTrue(body.contains("'session.idle'"), "旧版用 session.idle")
+        XCTAssertTrue(body.contains("'session.execution.interrupted'"),
+                      "停止输出是 interrupted，不是 succeeded")
+        XCTAssertTrue(body.contains("'session.execution.failed'"),
+                      "执行失败也要结束这一轮")
     }
 
     /// 测试：session.status 必须过滤出 status.type === 'idle'（busy/retry 是轮次中间态）。

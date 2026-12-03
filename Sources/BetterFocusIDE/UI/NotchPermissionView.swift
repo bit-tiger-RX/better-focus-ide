@@ -10,8 +10,6 @@ struct NotchPermissionView: View {
     @ObservedObject private var settings = Settings.shared
     var pinned = false
     var onTogglePin: () -> Void = {}
-    var detailExpanded = false
-    var onToggleDetail: () -> Void = {}
 
     private var request: PermissionRequest? { controller.request }
 
@@ -102,7 +100,7 @@ struct NotchPermissionView: View {
 
     // MARK: - 详情
 
-    /// 详情块：等宽字体展示命令/路径。默认 4 行，放不下时点这段文字展开，再点一次收回。
+    /// 详情块：等宽字体展示命令/路径。直接铺开，超过 12 行后在块内滚动。
     private func detailBlock(_ req: PermissionRequest) -> some View {
         let measured = detailMeasure(req.detail)
         return DetailTextBlock(
@@ -111,10 +109,8 @@ struct NotchPermissionView: View {
             monospaced: true,
             color: .white.opacity(0.75),
             collapsedLines: 4,
-            expanded: detailExpanded,
-            measure: measured,
-            onToggle: measured.showsControl ? onToggleDetail : nil)
-            .allowsHitTesting(measured.showsControl)
+            expanded: true,
+            measure: measured)
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -125,7 +121,7 @@ struct NotchPermissionView: View {
         let width = max(40, NotchLayout.questionCardWidth - inset * 2 - 16)
         let full = QuestionCardLayout.textHeight(detail, width: width, font: 10)
         return DetailText.measure(fullHeight: full, font: 10,
-                                  collapsedLines: 4, expanded: detailExpanded)
+                                  collapsedLines: 4, expanded: true)
     }
 
     // MARK: - 按钮

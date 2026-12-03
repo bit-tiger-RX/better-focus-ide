@@ -11,8 +11,6 @@ struct NotchNoticeView: View {
     var pinned = false
     var onTogglePin: () -> Void = {}
     let onTap: () -> Void
-    var detailExpanded = false
-    var onToggleDetail: () -> Void = {}
     /// 点击"已读"按钮的回调（不跳转 IDE，直接标记已读并关闭）。
     var onMarkRead: () -> Void = {}
     /// 有值时触发提供方徽章上的铃铛摆动动画。
@@ -30,18 +28,17 @@ struct NotchNoticeView: View {
     private var noticeBody: some View {
         let width = max(40, NotchLayout.expandedWidth - inset * 2 - 36 - 10)
         let measured = DetailText.measure(notice.body, width: width, font: 12,
-                                          collapsedLines: 1, expanded: detailExpanded)
-        // 放不下时点正文本身展开或收回。没有单独的按钮，点击面只覆盖这段文字，
-        // 点到标题或空白仍走整卡的「打开来源」。
+                                          collapsedLines: 1, expanded: true)
+        // 正文不接点击。点文字和点空白一样，走整卡的「打开来源」。
+        // 超过 12 行时这块自己滚动，才把点击留给滚动视图。
         return DetailTextBlock(
             text: notice.body,
             fontSize: 12,
             color: .white.opacity(0.75),
             collapsedLines: 1,
-            expanded: detailExpanded,
-            measure: measured,
-            onToggle: measured.showsControl ? onToggleDetail : nil)
-            .allowsHitTesting(measured.showsControl)
+            expanded: true,
+            measure: measured)
+            .allowsHitTesting(measured.scrolls)
     }
 
     /// 拖动关闭触发阈值（点）。
@@ -67,8 +64,7 @@ struct NotchNoticeView: View {
             let visW = drawerVisibleWidth ?? fullW
 
             ZStack(alignment: .topTrailing) {
-                // 整卡点击放在底层按钮上。正文的展开 / 收起若和这层叠在一起，
-                // 点文字会当成点横幅：跳回 IDE 并把整张卡片收掉。
+                // 整卡点击放在底层按钮上。正文不自己接点击，点文字同样跳回来源。
                 Button(action: onTap) {
                     Color.clear
                         .frame(maxWidth: .infinity, maxHeight: .infinity)

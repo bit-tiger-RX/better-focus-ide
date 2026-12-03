@@ -10,9 +10,6 @@ struct NotchAgentQuestionView: View {
     @ObservedObject private var settings = Settings.shared
     var pinned = false
     var onTogglePin: () -> Void = {}
-    /// 正文和选项说明是否已展开。放不下时点那段文字展开，再点一次收回。
-    var detailExpanded = false
-    var onToggleDetail: () -> Void = {}
     @FocusState private var otherFocused: Bool
 
     private var prompt: AgentQuestionPrompt? { controller.prompt }
@@ -79,8 +76,9 @@ struct NotchAgentQuestionView: View {
         max(40, questionTextWidth - QuestionCardLayout.rowTextInset)
     }
 
+    /// 正文和选项说明直接铺开，不再点文字展开。超长仍停在 12 行，块内滚动。
     private var detailStyle: DetailText.Style {
-        .question(expanded: detailExpanded)
+        .question(expanded: true)
     }
 
     @ViewBuilder
@@ -91,16 +89,13 @@ struct NotchAgentQuestionView: View {
                 width: questionTextWidth,
                 font: bodyFontSize,
                 collapsedLines: detailStyle.bodyCollapsedLines,
-                expanded: detailExpanded)
-            // 只有这段正文自己放不下时才能点。选项说明另算，避免点到短正文把整张卡展开。
+                expanded: true)
             DetailTextBlock(
                 text: question.question,
                 fontSize: bodyFontSize,
                 collapsedLines: detailStyle.bodyCollapsedLines,
-                expanded: detailExpanded,
-                measure: measured,
-                onToggle: measured.showsControl ? onToggleDetail : nil)
-                .allowsHitTesting(measured.showsControl)
+                expanded: true,
+                measure: measured)
         }
     }
 
@@ -176,62 +171,31 @@ struct NotchAgentQuestionView: View {
 
     /// 单个选项行：勾选符号 + 标签 + 可选描述；选中时用提供方主题色高亮底。
     ///
-    /// 说明被省略时，点说明展开或收回，不能同时把这一项选上。
-    /// 说明因此叠在选项按钮之上，只盖住说明本身；标签、图标和空白仍是选择。
+    /// 说明和标签都在同一个按钮里。整行，包括说明文字，点下去都是选择这一项。
     private func optionRow(index: Int, option: AgentQuestionOption, question: AgentQuestion) -> some View {
         let picked = isSelected(index, question: question)
         let focused = controller.keyboardFocus == index
         let descMeasure = optionDescriptionMeasure(option)
-        let descOverflows = descMeasure?.showsControl == true
-        return ZStack(alignment: .topLeading) {
-            Button {
-                controller.pick(.option(index), for: question.id)
-            } label: {
-                optionRowBody(option: option, question: question, picked: picked,
-                              focused: focused, descMeasure: descMeasure,
-                              descriptionVisible: !descOverflows)
-            }
-            .buttonStyle(.plain)
-            .disabled(controller.choice != nil)
-
-            if descOverflows, let descMeasure {
-                optionDescriptionToggle(option: option, measure: descMeasure)
-            }
+        return Button {
+            controller.pick(.option(index), for: question.id)
+        } label: {
+            optionRowBody(option: option, question: question, picked: picked,
+                          focused: focused, descMeasure: descMeasure)
         }
+        .buttonStyle(.plain)
+        .disabled(controller.choice != nil)
     }
 
     private func optionDescriptionMeasure(_ option: AgentQuestionOption) -> DetailText.Measure? {
         guard !option.description.isEmpty else { return nil }
-        let lines = DetailText.Style.question(expanded: false).descriptionCollapsedLines
         return DetailText.measure(option.description, width: optionTextWidth, font: descFontSize,
-                                  collapsedLines: lines, expanded: detailExpanded)
-    }
-
-    /// 与选项行同一套内边距，只让说明文字接住点击。
-    private func optionDescriptionToggle(option: AgentQuestionOption,
-                                         measure: DetailText.Measure) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Color.clear
-                .frame(width: 16, height: 1)
-                .allowsHitTesting(false)
-            VStack(alignment: .leading, spacing: 1) {
-                optionLabel(option.label)
-                    .hidden()
-                    .accessibilityHidden(true)
-                    .allowsHitTesting(false)
-                descriptionBlock(option.description, measure: measure, tappable: true)
-            }
-            Spacer(minLength: 0)
-                .allowsHitTesting(false)
-        }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 7)
+                                  collapsedLines: detailStyle.descriptionCollapsedLines,
+                                  expanded: true)
     }
 
     private func optionRowBody(option: AgentQuestionOption, question: AgentQuestion,
                                picked: Bool, focused: Bool,
-                               descMeasure: DetailText.Measure?,
-                               descriptionVisible: Bool) -> some View {
+                               descMeasure: DetailText.Measure?) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: pickSymbol(picked, multiSelect: question.multiSelect))
                 .font(.system(size: 12, weight: .semibold))
@@ -241,9 +205,7 @@ struct NotchAgentQuestionView: View {
             VStack(alignment: .leading, spacing: 1) {
                 optionLabel(option.label)
                 if let descMeasure {
-                    descriptionBlock(option.description, measure: descMeasure, tappable: false)
-                        .opacity(descriptionVisible ? 1 : 0)
-                        .accessibilityHidden(!descriptionVisible)
+                    descriptionBlock(option.description, measure: descMeasure)
                 }
             }
             Spacer(minLength: 0)
@@ -273,17 +235,14 @@ struct NotchAgentQuestionView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func descriptionBlock(_ text: String, measure: DetailText.Measure,
-                                  tappable: Bool) -> some View {
-        let lines = DetailText.Style.question(expanded: false).descriptionCollapsedLines
-        return DetailTextBlock(
+    private func descriptionBlock(_ text: String, measure: DetailText.Measure) -> some View {
+        DetailTextBlock(
             text: text,
             fontSize: descFontSize,
             color: .secondary,
-            collapsedLines: lines,
-            expanded: detailExpanded,
-            measure: measure,
-            onToggle: tappable ? onToggleDetail : nil)
+            collapsedLines: detailStyle.descriptionCollapsedLines,
+            expanded: true,
+            measure: measure)
     }
 
     // MARK: - "其他…"行

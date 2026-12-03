@@ -186,6 +186,19 @@ final class TodoController: ObservableObject {
         reset()
     }
 
+    /// 这一轮生成停了（宿主的 Stop，用户点了结束也走这里）。
+    ///
+    /// 没有 SessionEnd 的宿主不会再发别的信号，卡片会一直转圈。
+    /// 收起并封存整表，不 `reset()`：同一会话若又写回下一条，总数还在。
+    /// 已经全部完成的列表留着走自己的收尾，不在这里收掉。
+    @discardableResult
+    func handleTurnEnded(_ endedSessionID: String) -> Bool {
+        guard !endedSessionID.isEmpty, endedSessionID == sessionID else { return false }
+        guard hasTodo, !progress.isFinished else { return false }
+        suspendForIdle()
+        return true
+    }
+
     /// 「全部完成」状态已展示了足够久，可以收卡片了。
     func shouldDismissFinished(after interval: TimeInterval = 2.5) -> Bool {
         guard let finishedAt else { return false }

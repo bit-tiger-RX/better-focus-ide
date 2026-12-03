@@ -383,10 +383,18 @@ enum PluginTemplate {
             // 2.2.5). Older builds used session.idle / session.status with
             // status.type === 'idle', so keep those as fallbacks. Sub-agents
             // finish too, hence the debounce.
+            //
+            // 点「停止输出」不会发 succeeded，也不会回到 idle。桌面端
+            // Escape / 停止按钮走 session.execution.interrupted
+            // （reason: user / shutdown / superseded / inactivity）。
+            // 失败是 session.execution.failed。这两条都不转发的话，
+            // 岛上的进度卡收不到 turn_finished，会一直转圈。
             const TURN_EVENTS = new Set([
-              'session.execution.succeeded', // 2.2.x
-              'session.idle',                // 1.x / early 2.x
-              'session.status',              // mid 2.x
+              'session.execution.succeeded',   // 2.2.x 正常结束
+              'session.execution.interrupted', // 停止输出 / Esc
+              'session.execution.failed',      // 这一轮失败
+              'session.idle',                  // 1.x / early 2.x
+              'session.status',                // mid 2.x
             ]);
             const TURN_DEBOUNCE_MS = 2000;
             const lastTurnAt = new Map();

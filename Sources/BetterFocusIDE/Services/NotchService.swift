@@ -37,8 +37,6 @@ final class NotchService: ObservableObject {
     @Published var bellSwingStart: Date?
     /// 呼吸灯覆盖层的主题色（nil 时不显示，非 nil 时按提供方主题色呼吸）。
     @Published private(set) var breathingTint: Color?
-    /// 当前卡片的详情是否已展开。换一张卡或翻到下一问时收回。
-    @Published var detailExpanded = false
     /// 是否有未处理的通知卡片（自动收起后为 true，用于驱动呼吸灯提醒）。
     @Published private(set) var hasUnprocessedNotice: Bool = false
     /// 未处理通知的提供方主题色（用于呼吸灯颜色）。
@@ -428,9 +426,7 @@ final class NotchService: ObservableObject {
             self?.handleCardDismissal()
         }
         questionController.onPageChange = { [weak self] in
-            guard let self else { return }
-            self.detailExpanded = false
-            self.relayoutActiveCard()
+            self?.relayoutActiveCard()
         }
         permissionController.onPresent = { [weak self] in
             self?.showCard(.permission)
@@ -606,16 +602,7 @@ final class NotchService: ObservableObject {
         scheduleAutoCollapse(after: Self.historyDuration)
     }
 
-    /// 展开或收起当前卡片的详情，并按新行数改窗口高度。
-    func toggleDetailExpanded() {
-        detailExpanded.toggle()
-        relayoutActiveCard()
-        if activeCard == .notice {
-            scheduleAutoCollapse(after: Settings.shared.notifyBannerDuration)
-        }
-    }
-
-    /// 卡片还摊开时，按当前内容重算窗口。翻页和展开详情都走这里。
+    /// 卡片还摊开时，按当前内容重算窗口。翻页走这里。
     private func relayoutActiveCard() {
         guard expanded, windowHost != nil, activeCard != .none else { return }
         let size = targetSizeForCurrentCard()
@@ -625,7 +612,6 @@ final class NotchService: ObservableObject {
 
     /// 通知横幅上屏。高度随正文行数变化，默认仍是一行。
     private func showNoticeBanner() {
-        detailExpanded = false
         activeCard = .notice
         // 新通知上屏：清除旧的未处理标记（呼吸灯随之关闭）
         hasUnprocessedNotice = false
@@ -654,7 +640,6 @@ final class NotchService: ObservableObject {
     /// 是否保持（鼠标移出是否自动收起），不能把卡片吞进队列里只留一个圆点。
     /// 瞬态的通知 / 历史仍走 showNoticeBanner / showHistory 的按需逻辑。
     private func showCard(_ card: ActiveCard) {
-        detailExpanded = false
         activeCard = card
         refreshPinned()
         // 先记日志再形变：首帧布局可能耗时数百毫秒到数秒，日志放在 animateTo
@@ -727,6 +712,30 @@ final class NotchService: ObservableObject {
         guard todoController.hasTodo else { return }
         if Self.todoYieldsCard(to: activeCard) { return }
         revealTodoCard()
+    }
+
+    /// 用户在进度卡上点了关闭：整表丢掉，不再等 30 分钟闲置。
+    ///
+    /// 和回合结束的封存不同。这里是明确不要这张卡，下一次增量回写
+    /// 不该把刚关掉的列表再展开。
+    func dismissTodo() {
+        guard todoController.hasTodo else { return }
+        Log.info("手动结束进度 session=\(todoController.sessionID)", topic: "todo")
+        todoController.reset()
+        finishTodoPresentation()
+    }
+
+    /// 进度数据已经清掉或封存之后，把岛上的卡片和刘海下沿收回去。
+    /// 通知 / 提问 / 权限还在时只撤进度线，不把那张卡一起收掉。
+    private func finishTodoPresentation() {
+        if activeCard == .todo {
+            handleCardDismissal()
+            return
+        }
+        guard !expanded else { return }
+        let resting = Self.collapsedSize(
+            base: geometry.restingSize(showsContent: false), inProgress: false)
+        if surfaceSize != resting { animateTo(size: resting) }
     }
 
     /// 把完整进度卡展开到前台。新的 todo 事件与「前台卡撤下后接回」共用这一段：
@@ -888,19 +897,18 @@ final class NotchService: ObservableObject {
         return QuestionCardLayout.contentHeight(question: q?.question,
                                                 hasProject: hasProject,
                                                 metrics: metrics,
-                                                detail: .question(expanded: detailExpanded))
+                                                detail: .question(expanded: true))
             + geometry.safeContentTop
     }
 
-    /// 通知横幅高度。默认仍是设置里的一行高度。
-    /// 正文放不下时不另加按钮；点被省略的文字展开后，按多出来的行数把卡片向下撑开。
+    /// 通知横幅高度。正文直接铺开，按行数向下加高，最多 12 行。
     private func noticeCardHeight() -> CGFloat {
         let base = NotchLayout.expandedHeight
         guard let body = noticeController.notice?.body, !body.isEmpty else { return base }
         let width = max(40, NotchLayout.expandedWidth - NotchLayout.cardInset * 2 - 36 - 10)
         let full = QuestionCardLayout.textHeight(body, width: width, font: 12)
         let measured = DetailText.measure(fullHeight: full, font: 12,
-                                          collapsedLines: 1, expanded: detailExpanded)
+                                          collapsedLines: 1, expanded: true)
         let extraLines = CGFloat(max(0, measured.shownLines - 1))
         return base + extraLines * 12 * 1.3
     }
@@ -922,11 +930,10 @@ final class NotchService: ObservableObject {
 
         let detail = p?.detail ?? ""
         if !detail.isEmpty {
-            // 详情块：等宽 10pt，左右各 8pt 内边距，上下各 8pt。
-            // 默认最多 4 行；放不下时点正文展开，展开后按行数加高，不再另留按钮。
+            // 详情块：等宽 10pt，左右各 8pt 内边距，上下各 8pt。直接铺开，最多 12 行。
             let full = QuestionCardLayout.textHeight(detail, width: textWidth - 16, font: 10)
             let measured = DetailText.measure(fullHeight: full, font: 10,
-                                              collapsedLines: 4, expanded: detailExpanded)
+                                              collapsedLines: 4, expanded: true)
             height += 8 + 16 + measured.textHeight + 16
         }
 
@@ -1208,12 +1215,17 @@ final class NotchService: ObservableObject {
             if activeCard == .todo, !todoController.hasTodo { handleCardDismissal() }
         case .turnFinished:
             noticeController.handleTurnFinished(message: message)
-            // 进行中的待办不因回合结束清空。完成通知占卡片主体时，底边还要画进度线。
-            // 会话结束、todoCleared、空闲超时仍会清空；全部完成的收尾仍走 2.5s。
             // 回合结束同样意味着：阻塞式提问卡（AskUserQuestion）不再有宿主在等答案。
             // 手动停止模型生成时宿主也发 Stop → turn_finished，此时应把挂在岛上的
             // 提问卡一并收掉，否则它会一直等一个永远不会来的作答。
             questionController.handleEvent(.sessionEnded, message: message)
+            // 点「结束」的宿主往往只有 Stop，没有 SessionEnd。进行中的进度
+            // 不收的话会一直转圈，收起也只剩刘海下那条线。封存整表后撤下；
+            // 同一会话若继续回写，列表还能合并回来。全部完成的收尾仍走 2.5s。
+            if todoController.handleTurnEnded(message.sessionID) {
+                Log.info("回合结束，收起进行中的进度 session=\(message.sessionID)", topic: "todo")
+                finishTodoPresentation()
+            }
         case .failureNotice:
             noticeController.handleStatusNotice(message: message, kind: .failure)
         case .subagentFinished:

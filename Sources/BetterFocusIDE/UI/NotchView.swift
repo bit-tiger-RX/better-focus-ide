@@ -114,15 +114,11 @@ struct NotchView: View {
             case .question:
                 NotchAgentQuestionView(controller: service.questionController,
                                        pinned: service.pinned,
-                                       onTogglePin: { service.togglePin() },
-                                       detailExpanded: service.detailExpanded,
-                                       onToggleDetail: { service.toggleDetailExpanded() })
+                                       onTogglePin: { service.togglePin() })
             case .permission:
                 NotchPermissionView(controller: service.permissionController,
                                     pinned: service.pinned,
-                                    onTogglePin: { service.togglePin() },
-                                    detailExpanded: service.detailExpanded,
-                                    onToggleDetail: { service.toggleDetailExpanded() })
+                                    onTogglePin: { service.togglePin() })
             case .notice:
                 if let notice = service.noticeController.notice {
                     NotchNoticeView(controller: service.noticeController,
@@ -130,8 +126,6 @@ struct NotchView: View {
                                     pinned: service.pinned,
                                     onTogglePin: { service.togglePin() },
                                     onTap: { service.noticeController.tapped() },
-                                    detailExpanded: service.detailExpanded,
-                                    onToggleDetail: { service.toggleDetailExpanded() },
                                     onMarkRead: { service.noticeController.markRead() },
                                     bellSwingStart: service.bellSwingStart)
                 }
@@ -145,7 +139,8 @@ struct NotchView: View {
             case .todo:
                 NotchTodoView(controller: service.todoController,
                               pinned: service.pinned,
-                              onTogglePin: { service.togglePin() })
+                              onTogglePin: { service.togglePin() },
+                              onDismiss: { service.dismissTodo() })
             case .none:
                 // 无卡片活动——不显示任何东西（toggle 不会展开到 .none）。
                 EmptyView()

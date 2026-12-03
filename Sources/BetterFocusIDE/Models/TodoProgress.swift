@@ -164,16 +164,31 @@ struct TodoProgress {
     /// 剩余（含进行中与未开始；已取消不计）。
     var remaining: Int { items.filter { $0.status.isOpen }.count }
 
+    /// 当前正在做的那一条。
+    ///
+    /// 优先取宿主标成 `in_progress` 的项。没标时回退到第一条 `pending`：
+    /// Qoder 会在开工时写 `in_progress`，Claude / WorkBuddy / OpenCode / Kimi
+    /// 经常只在完成时改状态，进行中的那条一直是 `pending`。不回退的话，
+    /// 扫光和转圈只在 Qoder 上出现，当前行和「下一步」还会显示同一句。
     var current: TodoItem? {
-        items.first { $0.status == .inProgress }
+        focusIndex.map { items[$0] }
     }
 
     /// 下一项：当前项之后第一个未开始的项。
     var next: TodoItem? {
-        guard let index = items.firstIndex(where: { $0.status == .inProgress }) else {
-            return items.first { $0.status == .pending }
+        guard let index = focusIndex else { return nil }
+        let rest = items.index(after: index)
+        guard rest < items.endIndex else { return nil }
+        return items[rest...].first { $0.status == .pending }
+    }
+
+    /// 进行中节点的下标。列表已结束或为空时没有当前项。
+    private var focusIndex: Int? {
+        guard !items.isEmpty, !isFinished else { return nil }
+        if let index = items.firstIndex(where: { $0.status == .inProgress }) {
+            return index
         }
-        return items[(index + 1)...].first { $0.status == .pending }
+        return items.firstIndex { $0.status == .pending }
     }
 
     /// 是否全部结束（完成或取消），且确实有任务。
@@ -213,11 +228,11 @@ struct TodoProgress {
     }
 
     /// 当前段（进行中）在分段条中的下标；全部完成时为 nil。
+    ///
+    /// 与 `current` 用同一个下标：没标 `in_progress` 时也落在第一条未开始上，
+    /// 扫光才不会只跟着 Qoder 的状态字走。
     var activeSegment: Int? {
-        guard !items.isEmpty, !isFinished else { return nil }
-        guard let index = items.firstIndex(where: { $0.status == .inProgress }) else {
-            return items.firstIndex { $0.status == .pending }
-        }
+        guard let index = focusIndex else { return nil }
         if total <= TodoCardLayout.maxSegments { return index }
         // 分桶模式下按比例换算桶序号。
         let limit = TodoCardLayout.maxSegments

@@ -132,8 +132,8 @@ final class QuestionCardLayoutTests: XCTestCase {
         XCTAssertEqual(h, 12 * 1.3, accuracy: 0.01)
     }
 
-    /// 正文超过两行时，折叠高度只留两行，不再为展开按钮加高；展开后按全文加高。
-    func testCollapsedDetailOmitsExpandButton() {
+    /// 正文超过两行时，卡片按展开后的全文加高，不再停在两行等用户点开。
+    func testLongQuestionShowsExpandedHeight() {
         // 文字宽 560 - 32×2 = 496。全角 12pt，一行 41 字，82 字正好两行，83 字折到第三行。
         let fitted = AgentQuestion(
             id: "q1", header: "h",
@@ -145,20 +145,15 @@ final class QuestionCardLayoutTests: XCTestCase {
             options: [AgentQuestionOption(label: "继续", description: "")])
         let twoLines = QuestionCardLayout.contentHeight(
             question: fitted, hasProject: false, metrics: metrics,
-            detail: .question(expanded: false))
-        let collapsed = QuestionCardLayout.contentHeight(
-            question: longer, hasProject: false, metrics: metrics,
-            detail: .question(expanded: false))
-        let expanded = QuestionCardLayout.contentHeight(
+            detail: .question(expanded: true))
+        let shown = QuestionCardLayout.contentHeight(
             question: longer, hasProject: false, metrics: metrics,
             detail: .question(expanded: true))
-        XCTAssertEqual(collapsed, twoLines, accuracy: 0.01)
-        XCTAssertGreaterThan(expanded, collapsed)
+        XCTAssertGreaterThan(shown, twoLines)
         let textW = metrics.cardWidth - metrics.cardInset * 2
         let full = QuestionCardLayout.textHeight(longer.question, width: textW, font: 12)
-        let folded = DetailText.measure(fullHeight: full, font: 12, collapsedLines: 2, expanded: false)
-        XCTAssertTrue(folded.showsControl)
-        XCTAssertEqual(folded.shownLines, 2)
+        let open = DetailText.measure(fullHeight: full, font: 12, collapsedLines: 2, expanded: true)
+        XCTAssertEqual(open.shownLines, 3)
     }
 
     /// 空文本按单行处理（避免 0 高度让布局塌陷）。

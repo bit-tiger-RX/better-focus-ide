@@ -60,7 +60,7 @@ A finished turn drops a banner. The body is the session's own wording, with the 
 <img src="docs/readme/todo.png" width="440" alt="Progress card, three of six steps done">
 </p>
 
-A todo list collapses into a segmented progress bar. The card names the step in progress and the one coming next. After it collapses, that progress line stays along the bottom of the capsule.
+A todo list collapses into a segmented progress bar. The card names the step in progress and the one coming next. After it collapses, that progress line stays along the bottom of the capsule. When the turn stops — including an End task click in the host — an in-progress list leaves immediately. The close button at the top right of the card clears it without quitting the app.
 
 <p align="center">
 <img src="docs/readme/history.png" width="440" alt="The five most recent notices">

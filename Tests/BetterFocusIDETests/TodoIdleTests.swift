@@ -21,6 +21,33 @@ final class TodoIdleTests: XCTestCase {
             3600)
     }
 
+    /// 点了结束之后宿主只发这一轮停止。进行中的列表先收起，同一会话再回写时总数还在。
+    func testTurnEndSuspendsTheRunningList() {
+        let ctrl = TodoController()
+        ctrl.apply(snapshot: elevenTasks(active: 2), sessionID: "s", provider: .claude_code,
+                   providerName: "Claude Code", project: "demo")
+        XCTAssertTrue(ctrl.handleTurnEnded("s"))
+        XCTAssertFalse(ctrl.hasTodo)
+
+        ctrl.ingest(payload: itemPayload(id: "t2", content: "任务 2", status: "completed"),
+                    sessionID: "s", provider: .claude_code, providerName: "Claude Code", project: "demo")
+        XCTAssertEqual(ctrl.progress.total, 11)
+    }
+
+    func testTurnEndLeavesAFinishedListAndOtherSessions() {
+        let ctrl = TodoController()
+        ctrl.apply(snapshot: [
+            TodoItem(id: "a", content: "完成", status: .completed),
+        ], sessionID: "s", provider: .opencode, providerName: "OpenCode", project: "demo")
+        XCTAssertFalse(ctrl.handleTurnEnded("s"))
+        XCTAssertTrue(ctrl.hasTodo)
+
+        ctrl.apply(snapshot: elevenTasks(active: 1), sessionID: "s", provider: .opencode,
+                   providerName: "OpenCode", project: "demo")
+        XCTAssertFalse(ctrl.handleTurnEnded("other"))
+        XCTAssertEqual(ctrl.progress.total, 11)
+    }
+
     /// 11 项做到第二项时被闲置收起；第二项完成只回写两条，总数仍是 11。
     func testCompletionAfterIdleKeepsTheOriginalTotal() {
         let ctrl = TodoController()

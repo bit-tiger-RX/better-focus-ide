@@ -29,6 +29,7 @@ struct NotchTodoView: View {
     @ObservedObject var controller: TodoController
     var pinned = false
     var onTogglePin: () -> Void = {}
+    var onDismiss: () -> Void = {}
 
     /// 观察 Settings，使内边距等设置改动即时生效。
     @ObservedObject private var settings = Settings.shared
@@ -113,6 +114,8 @@ struct NotchTodoView: View {
                 .animation(.easeOut(duration: 0.2), value: progress.completed)
                 .layoutPriority(1)
 
+            TodoDismissButton(action: onDismiss)
+                .layoutPriority(2)
             PinButton(pinned: pinned, action: onTogglePin)
                 .layoutPriority(2)
         }
@@ -203,7 +206,8 @@ struct NotchTodoView: View {
         .transition(.opacity.combined(with: .offset(y: 4)))
     }
 
-    /// 进行中画旋转弧线；还没有进行中的项时，退成空心圆点，表示未开始。
+    /// 进行中画旋转弧线。宿主没写 `in_progress` 时，`current` 已回退到
+    /// 第一条未开始，转圈和段上的扫光仍然对着这一条。
     private var statusMark: some View {
         Group {
             if progress.current != nil {
@@ -355,6 +359,26 @@ private struct RunningSweep: View {
     static func bandWidth(segment width: CGFloat) -> CGFloat {
         let preferred = max(TodoCardLayout.barHeight * 2.2, width * 0.42)
         return min(width * 0.72, preferred)
+    }
+}
+
+/// 进度卡上的关闭。收起只把卡片折进气泡，这条线还会留在刘海下；
+/// 关掉才是把这次进度清掉。
+private struct TodoDismissButton: View {
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(Color.white.opacity(0.55))
+                .frame(width: 22, height: 22)
+                .liquidGlass(.circle, variant: .clear, interactive: true, fallback: .clear)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help("结束这次进度")
+        .accessibilityLabel("结束进度")
     }
 }
 

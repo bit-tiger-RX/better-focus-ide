@@ -61,6 +61,39 @@ final class TodoPresentationTests: XCTestCase {
             .hidden)
     }
 
+    /// 没写 `in_progress` 时，第一条未开始仍是当前节点，下一项是它后面那条。
+    func testUnmarkedListStillFocusesTheFirstPendingItem() {
+        let progress = TodoProgress(items: [
+            TodoItem(id: "a", content: "已完成", status: .completed),
+            TodoItem(id: "b", content: "正在做但宿主没标", status: .pending),
+            TodoItem(id: "c", content: "之后", status: .pending),
+        ])
+        XCTAssertEqual(progress.current?.id, "b")
+        XCTAssertEqual(progress.next?.id, "c")
+        XCTAssertEqual(progress.activeSegment, 1)
+    }
+
+    /// 宿主标了进行中时，当前节点就是那一条，不落到更前面的 pending。
+    func testMarkedInProgressBeatsEarlierPending() {
+        let progress = TodoProgress(items: [
+            TodoItem(id: "a", content: "还没动", status: .pending),
+            TodoItem(id: "b", content: "正在做", status: .inProgress),
+            TodoItem(id: "c", content: "之后", status: .pending),
+        ])
+        XCTAssertEqual(progress.current?.id, "b")
+        XCTAssertEqual(progress.next?.id, "c")
+        XCTAssertEqual(progress.activeSegment, 1)
+    }
+
+    func testFinishedListHasNoCurrentNode() {
+        let progress = TodoProgress(items: [
+            TodoItem(id: "a", content: "完成", status: .completed),
+        ])
+        XCTAssertNil(progress.current)
+        XCTAssertNil(progress.next)
+        XCTAssertNil(progress.activeSegment)
+    }
+
     /// 卡片底边的内收必须大于气泡那条 12pt，并且落在底角圆角的内侧。
     func testCardEdgeInsetClearsBottomCorner() {
         let height: CGFloat = 106

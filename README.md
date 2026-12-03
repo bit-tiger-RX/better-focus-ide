@@ -62,7 +62,7 @@ BetterFocusIDE is a native macOS menu-bar accessory app (no Dock icon) that surf
 <img src="docs/readme/todo.png" width="440" alt="六步任务里已完成三步的进度卡">
 </p>
 
-待办会收成一条分段进度。当前在做哪一步、下一步是什么，都写在卡上；收起之后，胶囊下沿还留着这条进度线。
+待办会收成一条分段进度。当前在做哪一步、下一步是什么，都写在卡上；收起之后，胶囊下沿还留着这条进度线。这一轮停下来（包括在宿主里点结束）时，进行中的进度会马上撤下。卡片右上角的关闭按钮也可以立刻清掉它，不必退出应用。
 
 <p align="center">
 <img src="docs/readme/history.png" width="440" alt="最近五条通知">
