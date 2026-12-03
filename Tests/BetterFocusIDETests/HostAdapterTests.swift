@@ -136,6 +136,9 @@ final class HostAdapterTests: XCTestCase {
         for _ in 0..<3 {
             hooks = QoderHookInstaller.mergedHooks(hooks)
         }
+        let post = hooks["PostToolUse"] as? [[String: Any]] ?? []
+        XCTAssertEqual(post.first?["matcher"] as? String, "*",
+                       "停止会话不发 Stop，PostToolUse 必须能看到被中断的 Bash")
         for event in ["PreToolUse", "PermissionRequest", "SessionEnd", "Stop"] {
             let groups = hooks[event] as? [[String: Any]] ?? []
             let ours = groups.filter { group in
@@ -385,6 +388,15 @@ final class HostAdapterTests: XCTestCase {
                                            hostName: "IntelliJ IDEA",
                                            bundleID: "com.jetbrains.intellij"),
                        "IntelliJ IDEA")
+        // 语言服务不在 .app 里，host.name 为空，只剩 __CFBundleIdentifier。
+        // 不能落成「JetBrains」公司标。
+        XCTAssertEqual(AgentProvider.label(provider: .jetbrains_plugin,
+                                           hostName: "",
+                                           bundleID: "com.jetbrains.intellij"),
+                       "IntelliJ IDEA")
+        XCTAssertEqual(IDEIconProvider.resolvedIconName(for: "JetBrains",
+                                                        bundleID: "com.jetbrains.intellij"),
+                       "intellij-idea")
         // 亲缘 bundle 照常使用 host.name（大小写/别名不影响归属判定）。
         XCTAssertEqual(AgentProvider.label(provider: .trae,
                                            hostName: "Trae",

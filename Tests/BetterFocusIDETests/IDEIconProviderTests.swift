@@ -134,6 +134,12 @@ final class IDEIconProviderTests: XCTestCase {
         XCTAssertEqual(IDEIconProvider.resolvedIconName(for: "Cursor"), "cursor")
         XCTAssertEqual(IDEIconProvider.resolvedIconName(for: "WorkBuddy"), "workbuddy")
         XCTAssertEqual(IDEIconProvider.resolvedIconName(for: "Qoder", bundleID: "com.qoder.ide"), "qoder-ide")
+        // 进度卡曾经丢掉 bundle，只拿 CFBundleName 去对。这两个 IDE 的进程名
+        // 和桌面版一样，名字匹配会画错图标。
+        XCTAssertEqual(IDEIconProvider.resolvedIconName(for: "Qoder"), "qoder")
+        XCTAssertEqual(IDEIconProvider.resolvedIconName(for: "Qoder CN", bundleID: "com.aliyun.lingma.ide"),
+                       "qoder-cn-ide")
+        XCTAssertEqual(IDEIconProvider.resolvedIconName(for: "Qoder CN"), "qoder-cn")
         XCTAssertNil(IDEIconProvider.resolvedIconName(for: "Unknown App"))
         // VS Code 的 CFBundleName 就是 "Code"，短键只能留给这个名字。
         // 更长的名字（Claude Code）必须先命中自己的键。

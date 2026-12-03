@@ -810,6 +810,52 @@ enum HelperTemplate {
                  event)
 
 
+        def _interrupt_text(value):
+            if isinstance(value, str):
+                return value
+            if not isinstance(value, dict):
+                return ""
+            if value.get("interrupted") is True:
+                return "interrupted"
+            if value.get("toolDenialKind") == "interrupted":
+                return "interrupted"
+            if value.get("kind") == "cancelled":
+                return "interrupted"
+            parts = []
+            for key in ("content", "message", "error", "stderr", "stdout"):
+                inner = value.get(key)
+                if isinstance(inner, str):
+                    parts.append(inner)
+                elif isinstance(inner, list):
+                    for block in inner:
+                        if isinstance(block, str):
+                            parts.append(block)
+                        elif isinstance(block, dict):
+                            text = block.get("text") or block.get("content") or ""
+                            if isinstance(text, str):
+                                parts.append(text)
+            return "\\n".join(parts)
+
+
+        def _user_interrupted(payload):
+            \"\"\"用户点了停止，而不是工具自己失败。
+
+            实测中断后的 tool_result 是固定文案，或带 kind=cancelled /
+            toolDenialKind=interrupted。普通命令失败没有这两样。
+            \"\"\"
+            chunks = []
+            for key in ("tool_response", "tool_result", "toolUseResult"):
+                chunks.append(_interrupt_text(payload.get(key)))
+            text = "\\n".join(chunks)
+            if any(part.strip() == "interrupted" for part in chunks):
+                return True
+            if "Request interrupted by user" in text:
+                return True
+            if "The user doesn't want to proceed with this tool use" in text:
+                return True
+            return False
+
+
         def emit_turn_finished(session_id, payload):
             host = host_app()
             product = _get_product(session_id)
@@ -1198,6 +1244,14 @@ enum HelperTemplate {
                 return
 
             if event == "PostToolUse":
+                # 点「停止」不会发 Stop / SessionEnd。Qoder 只把正在跑的工具
+                # 收成 PostToolUse，结果里标明用户中断，然后内部走 QueryEnd:abort。
+                # QueryEnd 不在用户 hook 的事件表里，挂不上。这里认出中断，
+                # 发 turn_finished，岛上的进度卡才会停。普通工具失败不是中断。
+                if _user_interrupted(payload) and os.path.exists(SOCKET_PATH):
+                    if alerts_enabled("turn"):
+                        emit_turn_finished(session_id, payload)
+                    return
                 # 发后即忘：todo 之外的工具一律静默退出，不打印任何东西。
                 tool_name = payload.get("tool_name") or payload.get("toolName") or ""
                 if tool_name in TODO_TOOLS and os.path.exists(SOCKET_PATH):

@@ -1244,7 +1244,8 @@ final class NotchService: ObservableObject {
                                   sessionID: message.sessionID,
                                   provider: provider,
                                   providerName: name,
-                                  project: Self.projectName(from: message.cwd))
+                                  project: Self.projectName(from: message.cwd),
+                                  hostBundle: message.host?["bundle"]?.stringValue ?? "")
             presentTodoCard()
         case .todoCleared:
             todoController.reset()

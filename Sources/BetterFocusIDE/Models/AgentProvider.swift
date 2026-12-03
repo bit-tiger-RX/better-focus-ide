@@ -203,7 +203,18 @@ enum AgentProvider: String, CaseIterable, Codable {
            !provider.displayName.isEmpty {
             return provider.displayName
         }
-        return effectiveName(provider: provider, hostName: hostName)
+        let named = effectiveName(provider: provider, hostName: hostName)
+        // JetBrains 插件的语言服务经常被 launchd 收走，父进程链走不到
+        // IntelliJ IDEA.app。hook 只能带回 __CFBundleIdentifier，name 是空的。
+        // 空名字会落成「JetBrains」，图标也跟着变成公司标。
+        // bundle 能对上具体 IDE 时，用那只 IDE 的名字。
+        if provider == .jetbrains_plugin || provider == .jetbrains_cn_plugin,
+           let bundle = bundleID, !bundle.isEmpty,
+           let mapped = HostInfo.bundleIdDisplayName[bundle],
+           (hostName ?? "").isEmpty || named == "JetBrains" {
+            return mapped
+        }
+        return named
     }
 
     /// 获取徽章文本：取有效展示名称的首字母大写。

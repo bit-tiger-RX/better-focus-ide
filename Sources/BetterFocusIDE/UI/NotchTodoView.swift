@@ -86,9 +86,13 @@ struct NotchTodoView: View {
             let name = controller.providerName.isEmpty
                 ? controller.provider.displayName
                 : controller.providerName
+            // Qoder IDE 的 CFBundleName 是 "Qoder"，和聊天版同名。
+            // 不把 host.bundle 传进去，名字匹配会画成 Qoder.app 的图标。
+            // Qoder CN IDE 的进程名是 "Qoder CN"，同样会画成桌面版。
+            let bundle = controller.hostBundle.isEmpty ? nil : controller.hostBundle
             let iconID = AgentProvider.iconIdentity(provider: controller.provider,
                                                     hostName: name,
-                                                    bundleID: nil)
+                                                    bundleID: bundle)
             IDEIconProvider.badgeView(hostName: iconID.name,
                                       bundleID: iconID.bundle,
                                       fallbackText: String(name.prefix(1)).uppercased(),
@@ -114,9 +118,12 @@ struct NotchTodoView: View {
                 .animation(.easeOut(duration: 0.2), value: progress.completed)
                 .layoutPriority(1)
 
+            // fixedSize：窄卡片上不能把关闭按钮挤没。所有宿主共用这一行。
             TodoDismissButton(action: onDismiss)
+                .fixedSize()
                 .layoutPriority(2)
             PinButton(pinned: pinned, action: onTogglePin)
+                .fixedSize()
                 .layoutPriority(2)
         }
     }

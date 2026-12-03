@@ -30,6 +30,8 @@ enum QoderCnHookInstaller {
         [
             HookGroupSpec("PreToolUse", matcher: "*", timeout: InstallerPaths.hookTimeoutSeconds),
             HookGroupSpec("PermissionRequest", matcher: "*", timeout: InstallerPaths.hookTimeoutSeconds),
+            // 与英文版同一理由：停止会话不发 Stop，被中断的工具走 PostToolUse。
+            HookGroupSpec("PostToolUse", matcher: "*", timeout: 5),
             HookGroupSpec("SessionEnd", matcher: "*", timeout: 5),
             HookGroupSpec("Stop", matcher: "*", timeout: 5),
             HookGroupSpec("SubagentStop", matcher: "*", timeout: 5),

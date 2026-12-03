@@ -21,6 +21,8 @@ final class TodoController: ObservableObject {
     /// 来源身份：用于头部徽章与「来源 · 项目」。
     @Published private(set) var provider: AgentProvider = .unknown
     @Published private(set) var providerName: String = ""
+    /// 宿主 bundle。Qoder IDE 的 CFBundleName 也是 "Qoder"，只靠名字会画成聊天版图标。
+    @Published private(set) var hostBundle: String = ""
     @Published private(set) var project: String = ""
     /// 归属会话：会话结束时据此清空，避免把 A 会话的进度画到 B 会话上。
     @Published private(set) var sessionID: String = ""
@@ -61,9 +63,9 @@ final class TodoController: ObservableObject {
     /// 传空数组表示「宿主主动清空」——不清空 `items`，而是当作本轮结束，
     /// 让卡片走收尾动画；真正的清空交给 `reset()`。
     func apply(snapshot: [TodoItem], sessionID: String, provider: AgentProvider,
-               providerName: String, project: String) {
+               providerName: String, project: String, hostBundle: String = "") {
         adopt(sessionID: sessionID, provider: provider,
-              providerName: providerName, project: project)
+              providerName: providerName, project: project, hostBundle: hostBundle)
         guard !snapshot.isEmpty else { return }
         // 整表是权威快照，封存的旧列表不能再被下一次增量解封回来。
         suspended = nil
@@ -83,10 +85,10 @@ final class TodoController: ObservableObject {
     /// 当 id 匹配不上时，退而按**正文**匹配（同一句话视为同一任务），命中则
     /// 原地更新并回填真实 id。
     func upsert(_ item: TodoItem, sessionID: String, provider: AgentProvider,
-                providerName: String, project: String) {
+                providerName: String, project: String, hostBundle: String = "") {
         restoreSuspended(for: sessionID)
         adopt(sessionID: sessionID, provider: provider,
-              providerName: providerName, project: project)
+              providerName: providerName, project: project, hostBundle: hostBundle)
         if item.status == .cancelled {
             if let index = items.firstIndex(where: { $0.id == item.id }) {
                 items.remove(at: index)
@@ -118,16 +120,16 @@ final class TodoController: ObservableObject {
     /// `{ "task": {...} }` 走 UPSERT。判不出来就整条忽略——绝不用空列表去覆盖，
     /// 否则一次畸形事件就会把进度清零并把卡片推进「全部完成」。
     func ingest(payload: [String: AnyCodableValue]?, sessionID: String, provider: AgentProvider,
-                providerName: String, project: String) {
+                providerName: String, project: String, hostBundle: String = "") {
         let value = payload.map { AnyCodableValue.dictionary($0) }
         if let list = TodoPayloadParser.list(from: value) {
             Log.info("ingest 覆盖 count=\(list.count)", topic: "todo")
             apply(snapshot: list, sessionID: sessionID, provider: provider,
-                  providerName: providerName, project: project)
+                  providerName: providerName, project: project, hostBundle: hostBundle)
         } else if let item = TodoPayloadParser.single(from: value) {
             Log.info("ingest 单条 id=\(item.id) content=\(item.content) status=\(item.status.rawValue) 当前items=\(items.count)", topic: "todo")
             upsert(item, sessionID: sessionID, provider: provider,
-                   providerName: providerName, project: project)
+                   providerName: providerName, project: project, hostBundle: hostBundle)
         } else {
             Log.debug("TodoController.ingest: 载荷无法识别，已忽略", topic: "todo")
         }
@@ -135,14 +137,16 @@ final class TodoController: ObservableObject {
 
     /// 会话切换：来源变了就整体重置，不把两个会话的任务混在一张卡片里。
     private func adopt(sessionID: String, provider: AgentProvider,
-                       providerName: String, project: String) {
-        if !self.sessionID.isEmpty, self.sessionID != sessionID {
+                       providerName: String, project: String, hostBundle: String) {
+        let switchingSession = self.sessionID != sessionID
+        if !self.sessionID.isEmpty, switchingSession {
             items = []
             suspended = nil
             finishedAt = nil
             startedAt = Date()
+            self.hostBundle = ""
         }
-        if self.sessionID != sessionID {
+        if switchingSession {
             startedAt = Date()
             finishedAt = nil
         }
@@ -150,6 +154,10 @@ final class TodoController: ObservableObject {
         self.provider = provider
         self.providerName = providerName
         self.project = project
+        // 同一会话的后续增量可能不带 host。空 bundle 不能把已经认出的身份抹掉。
+        if switchingSession || !hostBundle.isEmpty {
+            self.hostBundle = hostBundle
+        }
     }
 
     /// 依据当前列表刷新「是否已收尾」。
@@ -175,6 +183,7 @@ final class TodoController: ObservableObject {
         project = ""
         provider = .unknown
         providerName = ""
+        hostBundle = ""
         finishedAt = nil
         revision &+= 1
         lastUpdateAt = Date()

@@ -93,7 +93,9 @@ enum QoderHookInstaller {
             // SetTodoList + V2 单条 TaskCreate/TaskUpdate）。Qoder 跟随 Claude
             // 血统演进，新版任务推进走 TaskUpdate，漏掉它进度就停在第一次。
             // PostToolUse 是发后即忘事件，脚本进到 todo 分支后立刻返回，不等待。
-            ("PostToolUse", InstallerPaths.todoToolMatcher, 5),
+            // 不能只挂 todo 工具。用户点停止时 Qoder 不发 Stop，只给被掐掉的
+            // 那个工具发 PostToolUse（常见是 Bash）。matcher 收窄就看不见中断。
+            ("PostToolUse", "*", 5),
             ("SessionEnd", "*", 5),
             ("Stop", "*", 5),
             ("SubagentStop", "*", 5),
