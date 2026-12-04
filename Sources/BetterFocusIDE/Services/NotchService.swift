@@ -50,8 +50,13 @@ final class NotchService: ObservableObject {
     private var pendingCollapsedReveal = false
 
     enum ActiveCard {
-        case none, question, permission, notice, history, todo
+        case none, question, permission, notice, history, todo, update
     }
+
+    /// 正式版更新卡片的状态。调度器只负责检查，展开与让位由这里决定。
+    let updateController = UpdateController()
+    /// 正在进行的下载和暂存。取消时把它和 URLSession 任务一起停掉。
+    private var updateTask: Task<Void, Never>?
     
     // MARK: - 私有依赖
     private var windowHost: NotchWindowHost?
@@ -670,7 +675,15 @@ final class NotchService: ObservableObject {
     static func todoYieldsCard(to card: ActiveCard) -> Bool {
         switch card {
         case .question, .permission, .notice: return true
-        case .none, .history, .todo: return false
+        case .none, .history, .todo, .update: return false
+        }
+    }
+
+    /// 更新卡片不能抢走正在处理的提问、权限、通知或进度。历史和空闲可以换掉。
+    static func updateWaits(for card: ActiveCard) -> Bool {
+        switch card {
+        case .question, .permission, .notice, .todo: return true
+        case .none, .history, .update: return false
         }
     }
 
@@ -764,6 +777,100 @@ final class NotchService: ObservableObject {
         }
     }
 
+    /// 有正式版可提示时展开。提问、权限、通知、进度占着岛时只排队。
+    func presentUpdate() {
+        guard updateController.wantsCard else { return }
+        if Self.updateWaits(for: activeCard) {
+            Log.info("更新卡片排队，当前是 \(activeCard)", topic: "update")
+            return
+        }
+        revealUpdateCard()
+    }
+
+    private func revealUpdateCard() {
+        activeCard = .update
+        manualCollapseUntil = nil
+        manualCollapseNeedsMouseExit = false
+        collapseAt = nil
+        cancelAutoCollapse()
+        if !expanded {
+            expanded = true
+            isClosing = false
+            closingCard = nil
+        }
+        expandedAt = Date()
+        animateTo(size: targetSizeForCurrentCard())
+        syncKeyFocus()
+        Log.info("展示更新 \(updateController.offer?.version.description ?? "")", topic: "update")
+    }
+
+    /// 点「更新」或回车。防误触窗口内忽略。调试包不下载。
+    func confirmUpdate() {
+        guard activeCard == .update, !isClickGuarded, !isClosing else { return }
+        guard updateController.phase == .asking, updateController.canInstall,
+              let offer = updateController.offer else { return }
+        updateController.beginDownload()
+        updateTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let controller = self.updateController
+                let stage = try await UpdateInstaller.shared.stage(offer: offer) { received, expected in
+                    DispatchQueue.main.async {
+                        controller.noteProgress(received: received, expected: expected)
+                    }
+                }
+                await MainActor.run {
+                    self.finishStaging(stage)
+                }
+            } catch is CancellationError {
+                await MainActor.run {
+                    guard self.updateController.phase == .downloading else { return }
+                    self.updateController.cancelFinished()
+                }
+            } catch let error as UpdateInstallError {
+                await MainActor.run {
+                    self.updateController.fail(error.subtitle)
+                    if self.activeCard != .update, self.updateController.wantsCard {
+                        self.presentUpdate()
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    self.updateController.fail(UpdateInstallError.download.subtitle)
+                }
+            }
+        }
+    }
+
+    private func finishStaging(_ stage: UpdateStage) {
+        guard updateController.phase == .downloading else { return }
+        updateController.beginInstalling()
+        do {
+            try UpdateInstaller.shared.spawnReplacer(stage: stage)
+            NSApp.terminate(nil)
+        } catch {
+            updateController.fail(UpdateInstallError.prepare.subtitle)
+        }
+    }
+
+    /// 点「稍后」或 Esc。记住这一版，启动和定时检查不再为它展开。
+    func deferUpdate() {
+        guard activeCard == .update, !isClickGuarded, !isClosing else { return }
+        guard updateController.phase == .asking else { return }
+        if let version = updateController.skip() {
+            UpdateStateStore.shared.skip(version)
+            Log.info("因稍后跳过 \(version.description)", topic: "update")
+        }
+        handleCardDismissal()
+    }
+
+    /// 下载过程中取消。已经开始替换后不再取消。
+    func cancelUpdateDownload() {
+        guard updateController.phase == .downloading else { return }
+        UpdateInstaller.shared.cancel()
+        updateTask?.cancel()
+    }
+
     private func handleCardDismissal() {
         // Check if any controller still has an active card
         if questionController.hasActiveCard {
@@ -805,6 +912,8 @@ final class NotchService: ObservableObject {
                     animateTo(size: newSize)
                 }
             }
+        } else if updateController.wantsCard, !isClosing {
+            revealUpdateCard()
         } else if isClosing {
             // collapse() 已经在收。这里再 animateTo 会在几十毫秒内把弹簧重启一次，
             // 并把 closingCard 提前清掉，卡片布局缩进气泡里闪一下。
@@ -870,6 +979,9 @@ final class NotchService: ObservableObject {
             return CGSize(width: NotchLayout.questionCardWidth,
                           height: geometry.safeContentTop
                             + TodoCardLayout.contentHeight(showsNext: showsNext))
+        case .update:
+            return CGSize(width: NotchLayout.questionCardWidth,
+                          height: geometry.safeContentTop + 220)
         case .none:
             // 空闲状态：不应展开，返回最小尺寸
             return CGSize(width: NotchLayout.expandedWidth,
@@ -1048,7 +1160,7 @@ final class NotchService: ObservableObject {
         // 对提问卡片毫无区别，图钉看起来就是个不起作用的装饰。收起后气泡仍保留
         // 待处理圆点，点击即可恢复，不会丢掉等待回答的请求。
         Log.debug("mouseExited: pinned=\(pinned), expanded=\(expanded), activeCard=\(activeCard)", topic: "hover")
-        if !pinned && expanded && activeCard != .none {
+        if !pinned && expanded && activeCard != .none && activeCard != .update {
             collapseAt = Date().addingTimeInterval(Self.hoverCollapseDelay)
             Log.debug("mouseExited: setting collapseAt", topic: "hover")
         }
@@ -1354,6 +1466,12 @@ final class NotchService: ObservableObject {
                 kind: .permission, visible: visible, editing: editing,
                 guarded: guarded, closing: isClosing,
                 answered: permissionController.choice != nil)
+        case .update:
+            return Keymap.Context(
+                kind: .update, visible: visible, editing: editing,
+                guarded: guarded, closing: isClosing,
+                updateDownloading: updateController.phase == .downloading,
+                updateInstalling: updateController.phase == .installing)
         default:
             return Keymap.Context(kind: .none, visible: visible, editing: editing)
         }
@@ -1378,6 +1496,12 @@ final class NotchService: ObservableObject {
             permissionController.decide(decision)
         case .collapse:
             collapse()
+        case .confirmUpdate:
+            confirmUpdate()
+        case .deferUpdate:
+            deferUpdate()
+        case .cancelUpdate:
+            cancelUpdateDownload()
         case .settings:
             onOpenSettings?()
         case .togglePin:

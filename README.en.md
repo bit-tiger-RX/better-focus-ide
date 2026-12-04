@@ -112,6 +112,7 @@ Some hosts also show extra banners: a subtask finished, a document or browser pa
 - ⌨️ **Keyboard replies** — number keys, `Y` / `A` / `N` decisions, `Enter` to send, `Esc` to collapse
 - 📌 **Pin** — stay expanded, or collapse on its own when the moment passes
 - 🕘 **History** — click the idle island to review the last 5 notices
+- ⬆️ **Updates** — only stable GitHub releases are offered; confirming replaces the app in Applications
 - ⚙️ **Settings** — notification toggles, sound and haptics, card behavior
 - 🔌 **Install what you use** — the list shows IDEs already on this Mac; hooks are written only for the ones you check
 - 🛡️ **Single instance** — an `flock` startup lock so a second launch cannot stick around
@@ -178,15 +179,25 @@ Which cards each host can show is in [What each IDE can do](#what-each-ide-can-d
 | Permission card | `Y` / `1` | Allow (this time) |
 | Permission card | `A` / `2` | Always allow |
 | Permission card | `N` / `3` | Deny |
+| Update card | `Enter` | Download and replace |
+| Update card | `Esc` | Later; while downloading, Esc cancels |
 | Anywhere | `Esc` | Collapse the card |
 | Anywhere | `⌘ ,` | Open Settings |
 | Anywhere | `⌘ ⇧ P` | Toggle the pin |
 
-> Permission cards **deliberately ignore `Enter`**. A risky approval needs an explicit `Y` / `A` / `N`.
+> Permission cards **deliberately ignore `Enter`**. A risky approval needs an explicit `Y` / `A` / `N`. On an update card, `Esc` means Later, not collapse.
 
 **Accidental-key guard.** Keys do nothing in four cases: the first 0.5 seconds after a card appears, while you are typing in Other…, while a card is fading out, and while a card is tucked inside the bubble.
 
 ---
+
+## Check for updates
+
+**检查更新** in the status-bar icon menu, or in the notch's right-click menu, asks GitHub for the latest **stable** release. The app also checks about 8 seconds after launch, then every 24 hours while that process stays open. Prereleases tagged `alpha` are not offered.
+
+When a newer stable release exists, the notch shows that release's notes. **更新** downloads the installer and replaces `BetterFocusIDE` in `/Applications`. **稍后** remembers that version until a newer stable release appears, or until you check again yourself.
+
+The build stays ad-hoc signed. The replace step clears the quarantine flag the download brings along. If the new copy does not open by itself, Finder selects `BetterFocusIDE` in Applications — right-click it and choose Open. A copy launched from the build directory is never overwritten.
 
 ## 📌 Pin
 

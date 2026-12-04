@@ -15,7 +15,7 @@ import AppKit
 /// - `visible`  —— 卡片缩在气泡里：键盘绝不能去应答一张看不见的卡片。
 enum Keymap {
     /// 当前活动卡片种类。
-    enum Kind { case none, question, permission }
+    enum Kind { case none, question, permission, update }
 
     /// 按键解析出的动作。
     enum Action: Equatable {
@@ -29,6 +29,9 @@ enum Keymap {
         case collapse
         case settings
         case togglePin
+        case confirmUpdate
+        case deferUpdate
+        case cancelUpdate
     }
 
     /// 决策所需的上下文状态快照。
@@ -42,6 +45,10 @@ enum Keymap {
         var optionCount = 0
         var index = 0
         var questionCount = 1
+        /// 更新卡正在下载。这时 Esc 是取消，回车不再开始安装。
+        var updateDownloading = false
+        /// 替换脚本已经拉起，按键不再改决定。
+        var updateInstalling = false
     }
 
     /// 修饰键集合（与 AppKit 的 modifierFlags 解耦，便于纯逻辑测试）。
@@ -137,6 +144,7 @@ enum Keymap {
         }
 
         if context.editing { return nil }          // 打字优先于灵动岛
+        if context.kind == .update { return updateAction(key, context) }
         if context.guarded || context.closing { return nil }
 
         if key == escape {
@@ -148,7 +156,23 @@ enum Keymap {
         switch context.kind {
         case .question: return questionAction(key, context)
         case .permission: return permissionAction(key)
+        case .update: return nil
         case .none: return nil
+        }
+    }
+
+    /// 更新卡：回车开始更新，Esc 是「稍后」。下载中 Esc 取消，安装开始后不再接键。
+    /// 卡片收在气泡里时不认这些键，避免看不见的卡片被跳过。
+    private static func updateAction(_ key: String, _ ctx: Context) -> Action? {
+        if ctx.updateInstalling || ctx.closing { return nil }
+        if ctx.updateDownloading {
+            return key == escape ? .cancelUpdate : nil
+        }
+        if ctx.guarded || !ctx.visible { return nil }
+        switch key {
+        case returnKey: return .confirmUpdate
+        case escape: return .deferUpdate
+        default: return nil
         }
     }
 

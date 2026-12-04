@@ -15,6 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsObserver: AnyCancellable?
     /// 灵动岛中央编排服务（单例）。
     private var notchService: NotchService!
+    /// 正式版检查。启动延迟、24 小时和菜单共用这一只。
+    private let updateScheduler = UpdateScheduler()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // 以辅助应用模式运行（不在 Dock 显示图标）。
@@ -29,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .started:
             CrashLog.noteSessionStart()
             LoginItem.applyStoredPreference()
+            UpdateInstaller.removeInstalledBackup()
         case .alreadyRunning:
             Log.info("另一实例已持有 socket；退出。", topic: "app")
             NSApp.terminate(nil)
@@ -56,6 +59,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notchService.onOpenSettings = { [weak self] in self?.openSettings() }
         notchService.makeContextMenu = { [weak self] in self?.buildMenu() ?? NSMenu() }
         notchService.startKeyboard()
+        updateScheduler.bind(service: notchService) { [weak self] title, message in
+            self?.showAlert(title: title, message: message)
+        }
+        updateScheduler.armLaunchCheck()
         presentOnboardingIfNeeded()
     }
 
@@ -97,6 +104,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(NSMenuItem(title: "自检 (Doctor)…",
                                 action: #selector(openDoctor), keyEquivalent: "d"))
         menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "检查更新",
+                                action: #selector(checkForUpdates), keyEquivalent: ""))
         menu.addItem(NSMenuItem(title: "设置…",
                                 action: #selector(openSettings), keyEquivalent: ","))
         menu.addItem(NSMenuItem(title: "打开日志文件夹",
@@ -107,7 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let ourSelectors: [Selector] = [
             #selector(toggleNotch), #selector(openSettings), #selector(showHistory),
             #selector(installAll), #selector(uninstallAll), #selector(openDoctor),
-            #selector(revealLogs)]
+            #selector(revealLogs), #selector(checkForUpdates)]
         for item in menu.items {
             if let action = item.action, ourSelectors.contains(action) {
                 item.target = self
@@ -124,6 +133,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func showHistory() {
         notchService.showHistory()
+    }
+
+    /// 立刻向 GitHub 查正式版。检查还在进行时再点一次会被忽略。
+    @objc private func checkForUpdates() {
+        updateScheduler.checkFromMenu()
     }
 
     private let hookPicker = HookInstallPickerModel()
@@ -276,6 +290,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 应用退出前收尾：停止 socket 监听、持久化设置。
     func applicationWillTerminate(_ notification: Notification) {
+        updateScheduler.cancel()
         notchService.stopSocket()
         Settings.shared.save()
         CrashLog.markCleanExit()

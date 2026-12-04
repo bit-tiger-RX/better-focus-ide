@@ -141,6 +141,11 @@ struct NotchView: View {
                               pinned: service.pinned,
                               onTogglePin: { service.togglePin() },
                               onDismiss: { service.dismissTodo() })
+            case .update:
+                NotchUpdateView(controller: service.updateController,
+                                onUpdate: { service.confirmUpdate() },
+                                onLater: { service.deferUpdate() },
+                                onCancel: { service.cancelUpdateDownload() })
             case .none:
                 // 无卡片活动——不显示任何东西（toggle 不会展开到 .none）。
                 EmptyView()
