@@ -33,7 +33,7 @@ xattr -dr com.apple.quarantine /Applications/BetterFocusIDE.app  # 绕过 Gateke
 
 ## 打包 DMG
 
-发行物是 `dist/BetterFocusIDE-<版本>.dmg`（当前 `dist/BetterFocusIDE-0.1.0.dmg`）。先 `./build.sh`，再拿 `.build/debug/BetterFocusIDE.app` 打可写镜像，最后压成 UDZO。包内是这个 app，外加一个指向 `/Applications` 的符号链接。`LSMinimumSystemVersion` 与二进制 `minos` 都是 15.0。液态玻璃符号（`NSGlassEffectView`、`glassEffect`）必须是弱链接，macOS 15 上找不到它们时走磨砂，不能因此拒绝启动。
+发行物是 `dist/BetterFocusIDE-<版本>.dmg`（当前 `dist/BetterFocusIDE-0.1.0.dmg`）。先 `./build.sh`，再拿 `.build/debug/BetterFocusIDE.app` 打可写镜像，最后压成 UDZO。GitHub 上的 **Release** 工作流用 `BUILD_CONFIGURATION=release ./build.sh` 和 `scripts/package-dmg.sh` 重打同一套镜像，并同时产出 Windows 安装包。手动跑：Actions → Release → Run workflow。包内是这个 app，外加一个指向 `/Applications` 的符号链接。`LSMinimumSystemVersion` 与二进制 `minos` 都是 15.0。液态玻璃符号（`NSGlassEffectView`、`glassEffect`）必须是弱链接，macOS 15 上找不到它们时走磨砂，不能因此拒绝启动。
 
 打包时按这个顺序，少一步图标就会丢：
 

@@ -170,6 +170,10 @@ npx tauri dev
 
 发行包：`powershell -File windows\build.ps1`。数据目录是 `%LOCALAPPDATA%\BetterFocusIDE\`。
 
+### 用 GitHub Action 发布
+
+改完代码并推送后，打开仓库的 **Actions → Release → Run workflow**。工作流会重新编译 macOS 的 dmg 和 Windows 11 x64 安装包，并发布到 GitHub Release。版本号默认读 `Resources/Info.plist` 的三段版本。同一版本再跑一次会覆盖该 Release 上的安装包。`main` 上的推送会发正式版；其他分支发出的是预发布。预发布不会成为 GitHub latest，macOS 的「检查更新」也不会提示。
+
 ### 接入你的 AI 编码工具
 
 点状态栏图标 → **安装 Hook / Plugin…**。先列出这台 Mac 上已经安装、而且受支持的 IDE，默认全部勾选，只给勾中的写入 hook。安装是幂等的，只增删自己的条目。

@@ -243,9 +243,7 @@ final class NotchCanvas: NSView {
             wash.autoresizingMask = [.width, .height]
             filler.addSubview(wash)
             liquid.contentView = filler
-            if #available(macOS 27, *) {
-                liquid.effectIsInteractive = true
-            }
+            Self.setGlassInteractive(liquid, enabled: true)
             return liquid
         }
         #endif
@@ -421,6 +419,14 @@ final class NotchCanvas: NSView {
         return min(cap, base + (cap - base) * amount)
     }
 
+    /// GitHub 的 macOS runner 可能带着液态玻璃 SDK，但还没有 `effectIsInteractive`。
+    /// 直接写这个属性会编不过。运行时用 KVC：系统没有这个键就跳过。
+    private static func setGlassInteractive(_ view: NSView, enabled: Bool) {
+        let setter = NSSelectorFromString("setEffectIsInteractive:")
+        guard view.responds(to: setter) else { return }
+        view.setValue(enabled, forKey: "effectIsInteractive")
+    }
+
     /// 透镜曲率、样式、染色和中心洗色都读设置，拖动滑块后下一次 layout 就生效。
     /// `moving` 为真时洗色用半分辨率、按约 24pt 量化，避免弹簧每帧重跑整张位图。
     /// `radius` 来自肩线内侧的可见玻璃框。
@@ -442,9 +448,7 @@ final class NotchCanvas: NSView {
         } else if liquid.tintColor != nil {
             liquid.tintColor = nil
         }
-        if #available(macOS 27, *) {
-            liquid.effectIsInteractive = Settings.shared.glassInteractive
-        }
+        Self.setGlassInteractive(liquid, enabled: Settings.shared.glassInteractive)
         let b = liquid.bounds
         liquid.contentView?.frame = b
         guard let wash = liquid.contentView?.subviews.first(where: {
@@ -492,9 +496,7 @@ final class NotchCanvas: NSView {
         } else if liquid.tintColor != nil {
             liquid.tintColor = nil
         }
-        if #available(macOS 27, *) {
-            liquid.effectIsInteractive = false
-        }
+        Self.setGlassInteractive(liquid, enabled: false)
         liquid.contentView?.subviews.first { $0.identifier == Self.washIdentifier }?.isHidden = true
         #endif
     }

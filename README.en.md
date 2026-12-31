@@ -168,6 +168,10 @@ npx tauri dev
 
 Release package: `powershell -File windows\build.ps1`. App data lives in `%LOCALAPPDATA%\BetterFocusIDE\`.
 
+### Publish with GitHub Actions
+
+After you push a change, open **Actions → Release → Run workflow**. The workflow rebuilds the macOS dmg and the Windows 11 x64 installer, then publishes them to a GitHub Release. The default version is the three-part value in `Resources/Info.plist`. Running it again for the same version replaces the assets on that release. A push to `main` publishes a stable release. Other branches publish a prerelease. Prereleases do not become GitHub latest, and the macOS update check does not offer them.
+
 ### Connect your AI coding tool
 
 Click the status-bar icon and choose **安装 Hook / Plugin…** (menus and settings are in Chinese). The sheet lists supported IDEs already installed on this Mac, all checked by default, and writes hooks only for the ones you leave checked. Install is idempotent: it only adds or removes its own entries.
