@@ -14,15 +14,16 @@ fi
 OUT_DIR="${OUT_DIR:-dist}"
 DMG_PATH="${OUT_DIR}/${APP_NAME}-${VERSION}.dmg"
 ICON="Resources/AppIcon-NotchCard.icns"
-MOUNT="$(mktemp -d /tmp/BetterFocusIDE-dmg.XXXXXX)"
-RW_DMG="$(mktemp -t BetterFocusIDE-rw).dmg"
+WORKDIR="$(mktemp -d /tmp/BetterFocusIDE-pack.XXXXXX)"
+STAGE="$WORKDIR/stage"
+MOUNT="$WORKDIR/mount"
+RW_DMG="$WORKDIR/BetterFocusIDE-rw.dmg"
 
 cleanup() {
   if [ -d "$MOUNT" ]; then
     hdiutil detach "$MOUNT" -quiet >/dev/null 2>&1 || true
-    rmdir "$MOUNT" >/dev/null 2>&1 || true
   fi
-  rm -f "$RW_DMG"
+  rm -rf "$WORKDIR"
 }
 trap cleanup EXIT
 
@@ -36,13 +37,14 @@ if [ -d "/Volumes/${APP_NAME}" ]; then
   hdiutil detach "/Volumes/${APP_NAME}" -quiet || hdiutil detach "/Volumes/${APP_NAME}" -force
 fi
 
-mkdir -p "$OUT_DIR"
-rm -f "$DMG_PATH" "$RW_DMG"
+mkdir -p "$OUT_DIR" "$STAGE" "$MOUNT"
+rm -f "$DMG_PATH"
 
-hdiutil create -volname "$APP_NAME" -fs HFS+ -format UDRW -ov "$RW_DMG" -size 256m
+# 新系统的 hdiutil create -format 必须带 -srcfolder 或 -srcdevice。
+cp -R "$APP_DIR" "$STAGE/"
+ln -s /Applications "$STAGE/Applications"
+hdiutil create -volname "$APP_NAME" -fs HFS+ -format UDRW -ov -srcfolder "$STAGE" "$RW_DMG"
 hdiutil attach "$RW_DMG" -mountpoint "$MOUNT" -nobrowse -quiet
-cp -R "$APP_DIR" "$MOUNT/"
-ln -s /Applications "$MOUNT/Applications"
 cp "$ICON" "$MOUNT/.VolumeIcon.icns"
 SetFile -a V "$MOUNT/.VolumeIcon.icns"
 SetFile -a C "$MOUNT"
