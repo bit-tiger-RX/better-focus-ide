@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 APP_NAME="BetterFocusIDE"
 EXECUTABLE="BetterFocusIDEApp"
 APP_BUNDLE_ID="com.betterfocus.ide"
-BUILD_CONFIGURATION="debug"
+BUILD_CONFIGURATION="${BUILD_CONFIGURATION:-debug}"
 TARGET="arm64-apple-macosx15.0"
 ENTITLEMENTS="Resources/BetterFocusIDE.entitlements"
 

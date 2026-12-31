@@ -1,0 +1,95 @@
+:root {
+  color-scheme: dark;
+  --bg: #0c0c10;
+  --card: #14141c;
+  --text: #f3f3f7;
+  --muted: #9a9aab;
+  --accent: #9150ff;
+  --line: rgba(255,255,255,0.08);
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  font-family: "Segoe UI", "PingFang SC", sans-serif;
+  color: var(--text);
+}
+.island {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 6px;
+}
+.pill {
+  min-width: 168px;
+  height: 36px;
+  border-radius: 18px;
+  background: #050507;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 0 18px rgba(145, 80, 255, 0.35);
+  cursor: pointer;
+  animation: breathe 2.8s ease-in-out infinite;
+}
+.pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.pill-label { font-size: 12px; letter-spacing: 0.04em; }
+.card {
+  margin-top: 8px;
+  width: calc(100% - 16px);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 14px 16px 12px;
+  box-shadow: 0 16px 40px rgba(0,0,0,0.45);
+}
+.hidden { display: none; }
+.card h2 { margin: 0 0 6px; font-size: 14px; }
+.card p { margin: 0 0 10px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.meta { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+.options { display: flex; flex-direction: column; gap: 6px; }
+.option, .actions button, .pin, label.option {
+  border: 0;
+  border-radius: 10px;
+  background: #1e1e2a;
+  color: var(--text);
+  padding: 8px 10px;
+  text-align: left;
+  cursor: pointer;
+}
+.option:hover, .actions button:hover { background: #2a2a3a; }
+.actions { display: flex; gap: 8px; margin-top: 8px; }
+.actions .allow { background: #1f6f4a; }
+.actions .reject { background: #7a2b2b; }
+.pin { float: right; padding: 4px 8px; font-size: 11px; }
+.todo { display: flex; gap: 4px; margin: 8px 0; }
+.todo span { flex: 1; height: 6px; border-radius: 99px; background: #2a2a36; }
+.todo span.done { background: #3dcc8a; }
+.todo span.doing { background: var(--accent); }
+@keyframes breathe {
+  0%, 100% { box-shadow: 0 0 10px rgba(145, 80, 255, 0.18); }
+  50% { box-shadow: 0 0 22px rgba(145, 80, 255, 0.55); }
+}
+.settings-body {
+  background: #101018;
+  overflow: auto;
+}
+.settings { padding: 24px; display: flex; flex-direction: column; gap: 10px; }
+.settings h1, .settings h2 { margin: 0; }
+.settings label { display: flex; gap: 8px; align-items: center; }
+.settings .row { display: flex; gap: 8px; }
+.settings button { padding: 8px 12px; border: 0; border-radius: 8px; background: var(--accent); color: white; cursor: pointer; }
+.settings input[type="number"] { width: 80px; }
+.status { color: var(--muted); min-height: 1.2em; }

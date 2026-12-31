@@ -1,0 +1,163 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "三段版本号，例如 0.3.0。留空则读取 Resources/Info.plist"
+        required: false
+        default: ""
+      prerelease:
+        description: "发布为预发布。预发布不会成为 GitHub latest，macOS 检查更新也不会提示"
+        type: boolean
+        default: false
+  push:
+    branches:
+      - main
+      - "cursor/**"
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
+      prerelease: ${{ steps.ver.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: ver
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${{ github.event.inputs.version }}"
+          if [ -z "$version" ]; then
+            version="$(python3 -c 'import plistlib; print(plistlib.load(open("Resources/Info.plist","rb"))["CFBundleShortVersionString"])')"
+          fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "version must be x.y.z, got: $version" >&2
+            exit 1
+          fi
+          prerelease="false"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            prerelease="${{ github.event.inputs.prerelease }}"
+          elif [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            prerelease="true"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+  macos:
+    needs: version
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stamp version
+        run: |
+          set -euo pipefail
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${{ needs.version.outputs.version }}" Resources/Info.plist
+      - name: Build app
+        env:
+          BUILD_CONFIGURATION: release
+        run: ./build.sh
+      - name: Package dmg
+        env:
+          BUILD_CONFIGURATION: release
+          VERSION: ${{ needs.version.outputs.version }}
+        run: bash scripts/package-dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: dist/BetterFocusIDE-${{ needs.version.outputs.version }}.dmg
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Stamp version
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<PY
+          import json
+          from pathlib import Path
+          version = "${{ needs.version.outputs.version }}"
+          for path in (Path("windows/src-tauri/tauri.conf.json"), Path("windows/package.json")):
+              data = json.loads(path.read_text(encoding="utf-8"))
+              data["version"] = version
+              path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+          PY
+      - name: Build NSIS installer
+        working-directory: windows
+        run: |
+          npm install
+          npx tauri build --target x86_64-pc-windows-msvc
+      - name: Collect installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          src="$(find windows/src-tauri/target -name '*-setup.exe' | head -n 1)"
+          if [ -z "$src" ]; then
+            echo "NSIS installer not found" >&2
+            find windows/src-tauri/target -name '*.exe' >&2 || true
+            exit 1
+          fi
+          cp "$src" "dist/BetterFocusIDE-${{ needs.version.outputs.version }}-windows-x64.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-setup
+          path: dist/BetterFocusIDE-${{ needs.version.outputs.version }}-windows-x64.exe
+          if-no-files-found: error
+
+  publish:
+    needs: [version, macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          ls -la dist
+          notes="BetterFocusIDE ${VERSION}
+
+          - macOS Apple Silicon: BetterFocusIDE-${VERSION}.dmg
+          - Windows 11 x64: BetterFocusIDE-${VERSION}-windows-x64.exe
+          "
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            if [ "$PRERELEASE" = "true" ]; then
+              gh release edit "$TAG" --prerelease --latest=false --notes "$notes"
+            else
+              gh release edit "$TAG" --prerelease=false --latest --notes "$notes"
+            fi
+          else
+            args=(release create "$TAG" dist/* --title "$TAG" --notes "$notes" --target "$GITHUB_SHA")
+            if [ "$PRERELEASE" = "true" ]; then
+              args+=(--prerelease)
+            else
+              args+=(--latest)
+            fi
+            gh "${args[@]}"
+          fi

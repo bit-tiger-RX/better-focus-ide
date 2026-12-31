@@ -12,3 +12,9 @@ DerivedData/
 .netrc
 .workbuddy/
 graphify-out/
+windows/src-tauri/target/
+windows/src-tauri/gen/
+windows/src-tauri/resources/
+windows/node_modules/
+windows/dist/
+windows/hooks/__pycache__/

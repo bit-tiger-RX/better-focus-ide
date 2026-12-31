@@ -127,9 +127,9 @@ See [Screenshots](#screenshots) above.
 
 | Item | Requirement |
 |---|---|
-| OS | macOS 14+ (Sonoma) |
-| Chip | Apple Silicon (`arm64`) |
-| Toolchain | Swift 5.9+ / Xcode 15+ |
+| OS | macOS 14+ (Sonoma); Windows 11 x64 is a separate build below |
+| Chip | Apple Silicon (`arm64`) on macOS; x64 on Windows |
+| Toolchain | Swift 5.9+ / Xcode 15+ on macOS; Rust + Tauri 2 on Windows |
 
 ---
 
@@ -155,6 +155,22 @@ open /Applications/BetterFocusIDE.app
 ```
 
 After launch, a capsule sits in the notch and an icon appears in the status bar.
+
+### Windows 11
+
+The Windows build lives in `windows/`. It is a Tauri overlay pinned to the top center of the screen, and it speaks the same socket protocol and answer files as the macOS app. You need Windows 11 x64, Rust, and Node.js:
+
+```powershell
+cd windows
+npm install
+npx tauri dev
+```
+
+Release package: `powershell -File windows\build.ps1`. App data lives in `%LOCALAPPDATA%\BetterFocusIDE\`.
+
+### Publish with GitHub Actions
+
+After you push a change, open **Actions → Release → Run workflow**. The workflow rebuilds the macOS dmg and the Windows 11 x64 installer, then publishes them to a GitHub Release. The default version is the three-part value in `Resources/Info.plist`. Running it again for the same version replaces the assets on that release. A push to `main` publishes a stable release. Other branches publish a prerelease. Prereleases do not become GitHub latest, and the macOS update check does not offer them.
 
 ### Connect your AI coding tool
 

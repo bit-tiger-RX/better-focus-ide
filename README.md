@@ -129,9 +129,9 @@ Qoder 的 IDE、CLI 和 JetBrains 插件共用这一行，国内版写在 `~/.qo
 
 | 项 | 要求 |
 |---|---|
-| OS | macOS 14+ (Sonoma) |
-| 芯片 | Apple Silicon (`arm64`) |
-| 工具链 | Swift 5.9+ / Xcode 15+ |
+| OS | macOS 14+ (Sonoma)；Windows 11 x64 另见下方 Windows 版 |
+| 芯片 | macOS 为 Apple Silicon (`arm64`)；Windows 为 x64 |
+| 工具链 | macOS：Swift 5.9+ / Xcode 15+；Windows：Rust + Tauri 2 |
 
 ---
 
@@ -157,6 +157,22 @@ open /Applications/BetterFocusIDE.app
 ```
 
 启动后，屏幕顶部刘海会出现胶囊，状态栏也会出现一个图标。
+
+### Windows 11
+
+Windows 版在 `windows/`，用 Tauri 做屏幕顶部居中的悬浮胶囊，协议和应答文件与 macOS 版相同。需要 Windows 11 x64、Rust 和 Node.js：
+
+```powershell
+cd windows
+npm install
+npx tauri dev
+```
+
+发行包：`powershell -File windows\build.ps1`。数据目录是 `%LOCALAPPDATA%\BetterFocusIDE\`。
+
+### 用 GitHub Action 发布
+
+改完代码并推送后，打开仓库的 **Actions → Release → Run workflow**。工作流会重新编译 macOS 的 dmg 和 Windows 11 x64 安装包，并发布到 GitHub Release。版本号默认读 `Resources/Info.plist` 的三段版本。同一版本再跑一次会覆盖该 Release 上的安装包。`main` 上的推送会发正式版；其他分支发出的是预发布。预发布不会成为 GitHub latest，macOS 的「检查更新」也不会提示。
 
 ### 接入你的 AI 编码工具
 
