@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8" />
+  <title>BetterFocusIDE 设置</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="settings-body">
+  <main class="settings">
+    <h1>设置</h1>
+    <label><input type="checkbox" id="questionEnabled" /> 提问卡片</label>
+    <label><input type="checkbox" id="permissionEnabled" /> 权限卡片</label>
+    <label><input type="checkbox" id="turnNotifyEnabled" /> 回合完成通知</label>
+    <label><input type="checkbox" id="pinByDefault" /> 卡片固定展示</label>
+    <label><input type="checkbox" id="launchAtLogin" /> 登录后自动打开</label>
+    <label>等待上限（秒） <input type="number" id="agentWaitLimit" min="15" max="600" /></label>
+    <label>通知停留（秒） <input type="number" id="notifyBannerDuration" min="2" max="30" step="0.5" /></label>
+    <div class="row">
+      <button id="save">保存</button>
+      <button id="install">安装已检测到的 Hook</button>
+    </div>
+    <h2>自检</h2>
+    <ul id="doctor"></ul>
+    <p id="status" class="status"></p>
+  </main>
+  <script src="settings.js"></script>
+</body>
+</html>
